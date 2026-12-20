@@ -76,12 +76,32 @@ function mostrarApp(email) {
 
 // ------------------------- carregamento -------------------------
 const TABELAS = ["clientes", "fornecedores", "produtos", "estoque_movimentacoes", "ordens_servico", "os_pecas", "vendas", "venda_itens", "compras", "compra_itens", "financeiro", "reservas", "reserva_movimentacoes", "fidelidade", "fidelidade_movimentacoes", "taxas_cartao", "registro_alteracoes"];
+// Tabelas sem a coluna created_at: ordenar por ela dá erro e a tabela
+// inteira vinha vazia (foi assim que a reserva ficou zerada).
+const SEM_CREATED_AT = ["os_pecas", "venda_itens", "compra_itens", "reservas", "fidelidade"];
 async function carregarTudo() {
   DB = {};
   for (const t of TABELAS) {
-    const { data, error } = await sb.from(t).select("*").order("created_at", { ascending: false });
+    let q = sb.from(t).select("*");
+    if (!SEM_CREATED_AT.includes(t)) q = q.order("created_at", { ascending: false });
+    const { data, error } = await q;
     if (error) { console.error("Erro ao ler " + t, error); DB[t] = []; }
     else DB[t] = data || [];
+  }
+  await sincronizarSaldosReservas();
+}
+// O saldo da reserva é a soma das movimentações. Se o saldo gravado divergir
+// (ex.: depósitos feitos enquanto a tabela não carregava), corrige sozinho.
+async function sincronizarSaldosReservas() {
+  const movs = DB.reserva_movimentacoes || [];
+  const res = DB.reservas || [];
+  if (!res.length) return;
+  for (const r of res) {
+    const calc = arred(movs.filter((m) => m.reserva_tipo === r.tipo).reduce((s, m) => s + (m.tipo === "deposito" ? Number(m.valor) : -Number(m.valor)), 0));
+    if (Math.abs(calc - Number(r.saldo)) > 0.009) {
+      await sb.from("reservas").update({ saldo: calc, updated_at: new Date().toISOString() }).eq("tipo", r.tipo);
+      r.saldo = calc;
+    }
   }
 }
 async function logAcao(tabela, registroId, acao, detalhe) {
@@ -99,8 +119,8 @@ async function reservar15(valorBruto, origemTipo, origemId, descricao) {
     origem_tipo: origemTipo, origem_id: origemId, descricao: descricao || ("Reserva 15% — " + origemTipo)
   });
   if (error) { console.error("reserva 15%", error); return 0; }
-  const atual = (DB.reservas || []).find((r) => r.tipo === "capital");
-  const novoSaldo = arred((Number(atual ? atual.saldo : 0) + valor));
+  const { data: linha } = await sb.from("reservas").select("saldo").eq("tipo", "capital").maybeSingle();
+  const novoSaldo = arred((Number(linha ? linha.saldo : 0) + valor));
   await sb.from("reservas").update({ saldo: novoSaldo, updated_at: new Date().toISOString() }).eq("tipo", "capital");
   return valor;
 }
@@ -112,8 +132,8 @@ async function estornarReserva(valorBruto, origemTipo, origemId, descricao) {
     reserva_tipo: "capital", tipo: "estorno", valor,
     origem_tipo: origemTipo, origem_id: origemId, descricao: descricao || ("Estorno 15% — " + origemTipo)
   });
-  const atual = (DB.reservas || []).find((r) => r.tipo === "capital");
-  const novoSaldo = arred(Math.max(0, (Number(atual ? atual.saldo : 0) - valor)));
+  const { data: linha } = await sb.from("reservas").select("saldo").eq("tipo", "capital").maybeSingle();
+  const novoSaldo = arred(Math.max(0, (Number(linha ? linha.saldo : 0) - valor)));
   await sb.from("reservas").update({ saldo: novoSaldo, updated_at: new Date().toISOString() }).eq("tipo", "capital");
   return valor;
 }
@@ -467,6 +487,8 @@ function renderOS() {
     '<div><label>Desconto (R$)</label><input name="desconto" type="number" step="0.01" min="0" value="0"></div>' +
     '<div><label>Forma de pagamento</label><select name="forma_pagamento"><option value="pix">Pix</option><option value="dinheiro">Dinheiro</option><option value="debito">Cartão de débito</option><option value="credito">Cartão de crédito</option></select></div>' +
     '<div><label>Previsão de entrega</label><input name="previsao_entrega" type="date"></div>' +
+    '<div><label>Status inicial</label><select name="status"><option value="recebido">Recebido</option><option value="em_diagnostico">Em diagnóstico</option><option value="aguardando_aprovacao">Aguardando aprovação</option><option value="aguardando_peca">Aguardando peça</option><option value="em_reparo">Em reparo</option><option value="concluido">Concluído</option><option value="aguardando_retirada">Aguardando retirada</option><option value="entregue">Entregue</option></select></div>' +
+    '<div class="largo"><label><input type="checkbox" name="pago" style="width:auto"> Pagamento já recebido (serviço já entregue e pago — lança a receita no financeiro e separa os 15% na hora)</label></div>' +
     '</div><div class="form-acoes"><button class="btn" type="submit">Criar OS</button></div></form></details>';
   if (lista.length === 0) { el.innerHTML = h + vazio("Nenhuma ordem de serviço ainda", "Cria a primeira OS acima. O número é automático."); } else {
   h += '<div class="tabela-wrap"><table><tr><th>Nº</th><th>Cliente / Aparelho</th><th>Serviço</th><th>Status</th><th>Total</th><th>Pago</th><th>Ações</th></tr>' +
@@ -487,14 +509,17 @@ function renderOS() {
     const desc = num(f.get("desconto"));
     const pecasValor = osPecasTemp.reduce((s, p) => s + p.preco_unitario * p.quantidade, 0);
     const total = arred(mao + pecasValor - desc);
+    const statusIni = f.get("status") || "recebido";
+    const jaPago = !!f.get("pago");
     const { data, error } = await sb.from("ordens_servico").insert({
       cliente_id: f.get("cliente_id"), telefone: f.get("telefone").trim(), marca: f.get("marca").trim() || null,
       modelo: f.get("modelo").trim() || null, imei: f.get("imei").trim() || null, senha_acesso: f.get("senha_acesso").trim() || null,
       defeito: f.get("defeito").trim(), diagnostico: f.get("diagnostico").trim() || null,
       estado_fisico: f.get("estado_fisico").trim() || null, acessorios: f.get("acessorios").trim() || null,
       servico: f.get("servico").trim(), valor_mao_obra: mao, valor_pecas: arred(pecasValor), desconto: desc,
-      valor_total: total, forma_pagamento: f.get("forma_pagamento"), status: "recebido",
-      data_entrada: hojeISO(), previsao_entrega: f.get("previsao_entrega") || null, pago: false
+      valor_total: total, forma_pagamento: f.get("forma_pagamento"), status: statusIni,
+      data_entrada: hojeISO(), data_conclusao: (["concluido", "entregue"].includes(statusIni) ? hojeISO() : null),
+      previsao_entrega: f.get("previsao_entrega") || null, pago: jaPago
     }).select().single();
     if (error) { msg("Erro ao criar OS: " + error.message, "erro"); return; }
     for (const p of osPecasTemp) {
@@ -502,8 +527,17 @@ function renderOS() {
       await ajustarEstoque(p.produto_id, -p.quantidade, "saida_os", "os", data.id, "Peça usada na OS #" + data.numero);
     }
     osPecasTemp = [];
+    if (["concluido", "entregue"].includes(statusIni)) await darCarimbo(f.get("cliente_id"), "os", data.id);
+    if (jaPago && total > 0) {
+      await lancarFinanceiro({
+        tipo: "receita", categoria: "Serviços", descricao: "OS #" + data.numero + " — " + (f.get("servico").trim() || ""),
+        valor: total, valor_pago: total, forma_pagamento: f.get("forma_pagamento") || "pix",
+        local: "caixa", origem_tipo: "os", origem_id: data.id, data: hojeISO(), status: "pago"
+      });
+      await reservar15(total, "os", data.id, "Reserva 15% — OS #" + data.numero);
+    }
     await logAcao("ordens_servico", data.id, "criar", "OS #" + data.numero);
-    msg("OS #" + data.numero + " criada. Peças baixadas do estoque.");
+    msg(jaPago ? ("OS #" + data.numero + " criada e pagamento confirmado. Receita lançada e 15% separados para a reserva.") : ("OS #" + data.numero + " criada. Peças baixadas do estoque."));
     await recarregar("os");
   });
 }
