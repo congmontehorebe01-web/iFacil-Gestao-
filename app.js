@@ -297,8 +297,7 @@ function renderClientes() {
     '</div><div class="form-acoes"><button class="btn" type="submit">Salvar cliente</button></div></form></details>';
   if (lista.length === 0) {
     el.innerHTML = h + vazio("Nenhum cliente cadastrado ainda", "Cadastra o primeiro cliente acima. O sistema começa vazio — nenhum dado de demonstração.");
-    return;
-  }
+  } else {
   h += '<div class="tabela-wrap"><table><tr><th>Nome</th><th>Telefone / WhatsApp</th><th>OS</th><th>Compras</th><th>Pendências</th><th></th></tr>' +
     lista.map((c) => {
       const nOS = (DB.ordens_servico || []).filter((o) => o.cliente_id === c.id).length;
@@ -309,6 +308,7 @@ function renderClientes() {
         "<button class='btn pequeno perigo' onclick=\"excluirRegistro('clientes','" + c.id + "','clientes')\">Excluir</button></td></tr>";
     }).join("") + "</table></div><div id='detalhe-cliente'></div>";
   el.innerHTML = h;
+  }
   $("form-cliente").addEventListener("submit", async (e) => {
     e.preventDefault();
     const f = new FormData(e.target);
@@ -354,7 +354,7 @@ function renderFornecedores() {
     '<div class="largo"><label>Endereço</label><input name="endereco"></div>' +
     '<div class="largo"><label>Produtos fornecidos</label><input name="produtos_fornecidos" placeholder="Ex.: telas, baterias, películas"></div>' +
     '</div><div class="form-acoes"><button class="btn" type="submit">Salvar fornecedor</button></div></form></details>';
-  if (lista.length === 0) { el.innerHTML = h + vazio("Nenhum fornecedor cadastrado ainda", "Cadastra o primeiro fornecedor acima."); return; }
+  if (lista.length === 0) { el.innerHTML = h + vazio("Nenhum fornecedor cadastrado ainda", "Cadastra o primeiro fornecedor acima."); } else {
   h += '<div class="tabela-wrap"><table><tr><th>Nome / Empresa</th><th>Telefone / WhatsApp</th><th>Produtos</th><th>Compras</th><th></th></tr>' +
     lista.map((f) => {
       const nC = (DB.compras || []).filter((c) => c.fornecedor_id === f.id).length;
@@ -362,6 +362,7 @@ function renderFornecedores() {
         "<td><button class='btn pequeno perigo' onclick=\"excluirRegistro('fornecedores','" + f.id + "','fornecedores')\">Excluir</button></td></tr>";
     }).join("") + "</table></div>";
   el.innerHTML = h;
+  }
   $("form-fornecedor").addEventListener("submit", async (e) => {
     e.preventDefault();
     const f = new FormData(e.target);
@@ -393,7 +394,7 @@ function renderProdutos() {
     '<div><label>Preço de venda (R$)</label><input name="preco_venda" type="number" step="0.01" min="0" value="0"></div>' +
     '<div><label>Fornecedor</label><select name="fornecedor_id"><option value="">— nenhum —</option>' + (DB.fornecedores || []).map((f) => "<option value='" + f.id + "'>" + esc(f.empresa || f.nome) + "</option>").join("") + "</select></div>" +
     '</div><div class="form-acoes"><button class="btn" type="submit">Salvar produto</button></div></form></details>';
-  if (lista.length === 0) { el.innerHTML = h + vazio("Nenhum produto cadastrado ainda", "Cadastra telas, baterias, películas, celulares seminovos e o resto do estoque acima."); return; }
+  if (lista.length === 0) { el.innerHTML = h + vazio("Nenhum produto cadastrado ainda", "Cadastra telas, baterias, películas, celulares seminovos e o resto do estoque acima."); } else {
   h += '<div class="tabela-wrap"><table><tr><th>Produto</th><th>Categoria</th><th>Qtd.</th><th>Custo</th><th>Preço</th><th>Margem</th><th></th></tr>' +
     lista.map((p) => {
       const margem = Number(p.preco_venda) > 0 ? (((Number(p.preco_venda) - Number(p.custo_unitario)) / Number(p.preco_venda)) * 100) : 0;
@@ -407,6 +408,7 @@ function renderProdutos() {
     ((DB.estoque_movimentacoes || []).length ? '<div class="tabela-wrap"><table><tr><th>Data</th><th>Produto</th><th>Tipo</th><th>Qtd.</th><th>Origem</th></tr>' +
       (DB.estoque_movimentacoes || []).slice(0, 50).map((m) => "<tr><td>" + fmtData(m.created_at) + "</td><td>" + esc(nomeProduto(m.produto_id)) + "</td><td>" + esc(m.tipo) + "</td><td>" + m.quantidade + "</td><td>" + esc(m.origem_tipo || "") + "</td></tr>").join("") + "</table></div>" : vazio("Sem movimentações ainda", "Entradas de compra e saídas de venda/OS aparecem aqui.")) + "</div>";
   el.innerHTML = h;
+  }
   $("form-produto").addEventListener("submit", async (e) => {
     e.preventDefault();
     const f = new FormData(e.target);
@@ -466,7 +468,7 @@ function renderOS() {
     '<div><label>Forma de pagamento</label><select name="forma_pagamento"><option value="pix">Pix</option><option value="dinheiro">Dinheiro</option><option value="debito">Cartão de débito</option><option value="credito">Cartão de crédito</option></select></div>' +
     '<div><label>Previsão de entrega</label><input name="previsao_entrega" type="date"></div>' +
     '</div><div class="form-acoes"><button class="btn" type="submit">Criar OS</button></div></form></details>';
-  if (lista.length === 0) { el.innerHTML = h + vazio("Nenhuma ordem de serviço ainda", "Cria a primeira OS acima. O número é automático."); return; }
+  if (lista.length === 0) { el.innerHTML = h + vazio("Nenhuma ordem de serviço ainda", "Cria a primeira OS acima. O número é automático."); } else {
   h += '<div class="tabela-wrap"><table><tr><th>Nº</th><th>Cliente / Aparelho</th><th>Serviço</th><th>Status</th><th>Total</th><th>Pago</th><th>Ações</th></tr>' +
     lista.map((o) => "<tr><td>#" + o.numero + "</td><td class='wrap'><strong>" + esc(nomeCliente(o.cliente_id)) + "</strong><br>" + esc(o.marca || "") + " " + esc(o.modelo || "") + "<br><span style='color:var(--muted)'>" + fmtData(o.data_entrada) + "</span></td>" +
       "<td class='wrap'>" + esc(o.servico || "") + "</td>" +
@@ -477,6 +479,7 @@ function renderOS() {
       "<button class='btn pequeno secundario' onclick=\"imprimirOS('" + o.id + "')\">Imprimir</button> " +
       "<button class='btn pequeno perigo' onclick=\"excluirRegistro('ordens_servico','" + o.id + "','os')\">Excluir</button></td></tr>").join("") + "</table></div>";
   el.innerHTML = h;
+  }
   $("form-os").addEventListener("submit", async (e) => {
     e.preventDefault();
     const f = new FormData(e.target);
@@ -577,11 +580,12 @@ function renderVendas() {
     '<div class="largo"><button type="button" class="btn secundario pequeno" onclick="adicionarItemVenda()">＋ Adicionar item</button><div id="venda-itens-lista" style="margin-top:8px"></div></div>' +
     '</div><div class="form-acoes"><button class="btn" type="submit">Confirmar venda</button></div>' +
     '<p style="font-size:13px;color:var(--muted);margin-top:10px">Ao confirmar: baixa o estoque, lança a receita no financeiro e separa 15% para a reserva de capital. No crédito parcelado, o recebimento fica pendente com previsão.</p></form></details>';
-  if (lista.length === 0) { el.innerHTML = h + vazio("Nenhuma venda registrada ainda", "A primeira venda aparece aqui com número, lucro bruto e forma de pagamento."); return; }
+  if (lista.length === 0) { el.innerHTML = h + vazio("Nenhuma venda registrada ainda", "A primeira venda aparece aqui com número, lucro bruto e forma de pagamento."); } else {
   h += '<div class="tabela-wrap"><table><tr><th>Nº</th><th>Data</th><th>Cliente</th><th>Pagamento</th><th>Total</th><th>Lucro bruto</th><th></th></tr>' +
     lista.map((v) => "<tr><td>#" + v.numero + "</td><td>" + fmtData(v.data_venda) + "</td><td>" + esc(nomeCliente(v.cliente_id)) + "</td><td>" + esc(v.forma_pagamento || "") + "</td><td>" + BRL(v.valor_total) + "</td><td>" + BRL(v.lucro_bruto) + "</td>" +
       "<td><button class='btn pequeno perigo' onclick=\"excluirVenda('" + v.id + "')\">Excluir</button></td></tr>").join("") + "</table></div>";
   el.innerHTML = h;
+  }
   renderItensVenda();
   $("form-venda").addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -667,10 +671,11 @@ function renderCompras() {
     '<div class="largo"><button type="button" class="btn secundario pequeno" onclick="adicionarItemCompra()">＋ Adicionar item</button><div id="compra-itens-lista" style="margin-top:8px"></div></div>' +
     '</div><div class="form-acoes"><button class="btn" type="submit">Confirmar compra</button></div>' +
     '<p style="font-size:13px;color:var(--muted);margin-top:10px">Ao confirmar, o estoque aumenta. A compra aparece no financeiro como investimento em estoque — ela vira custo (CMV) só quando o produto é vendido.</p></form></details>';
-  if (lista.length === 0) { el.innerHTML = h + vazio("Nenhuma compra registrada ainda", "A primeira compra aparece aqui com fornecedor e valor total."); return; }
+  if (lista.length === 0) { el.innerHTML = h + vazio("Nenhuma compra registrada ainda", "A primeira compra aparece aqui com fornecedor e valor total."); } else {
   h += '<div class="tabela-wrap"><table><tr><th>Data</th><th>Fornecedor</th><th>Pagamento</th><th>Frete + extras</th><th>Total</th></tr>' +
     lista.map((c) => "<tr><td>" + fmtData(c.data_compra) + "</td><td>" + esc(nomeFornecedor(c.fornecedor_id)) + "</td><td>" + esc(c.forma_pagamento || "") + "</td><td>" + BRL((Number(c.frete) || 0) + (Number(c.despesas_adicionais) || 0)) + "</td><td>" + BRL(c.valor_total) + "</td></tr>").join("") + "</table></div>";
   el.innerHTML = h;
+  }
   renderItensCompra();
   $("form-compra").addEventListener("submit", async (e) => {
     e.preventDefault();
