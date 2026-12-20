@@ -755,12 +755,13 @@ function renderFinanceiro() {
       pendentes.map((f) => "<tr><td>" + fmtData(f.vencimento || f.data) + "</td><td class='wrap'>" + esc(f.descricao || f.categoria) + " <span class='tag " + (f.tipo === "receita" ? "verde" : "vermelho") + "'>" + esc(f.tipo) + "</span></td><td>" + BRL(f.valor) + "</td><td>" + BRL(f.valor_pago) + "</td><td><strong>" + BRL((Number(f.valor) || 0) - (Number(f.valor_pago) || 0)) + "</strong></td>" +
         "<td><button class='btn pequeno' onclick=\"baixarRecebimento('" + f.id + "')\">Baixar recebimento/pagamento</button></td></tr>").join("") + "</table></div></div>";
   }
-  if (fin.length === 0) { el.innerHTML = h + vazio("Sem lançamentos financeiros ainda", "Vendas e OS pagas geram lançamentos sozinhas. Lançamentos manuais entram pelo formulário acima."); return; }
+  if (fin.length === 0) { el.innerHTML = h + vazio("Sem lançamentos financeiros ainda", "Vendas e OS pagas geram lançamentos sozinhas. Lançamentos manuais entram pelo formulário acima."); } else {
   h += '<div class="tabela-wrap"><table><tr><th>Data</th><th>Tipo</th><th>Categoria</th><th>Descrição</th><th>Valor</th><th>Status</th><th>Local</th><th></th></tr>' +
     fin.slice(0, 100).map((f) => "<tr><td>" + fmtData(f.data) + "</td><td><span class='tag " + (f.tipo === "receita" ? "verde" : f.tipo === "despesa" ? "vermelho" : "azul") + "'>" + esc(f.tipo) + "</span>" + (f.pessoal ? ' <span class="tag">pessoal</span>' : "") + "</td><td>" + esc(f.categoria) + "</td><td class='wrap'>" + esc(f.descricao || "") + "</td><td>" + BRL(f.valor) + "</td><td>" + esc(f.status) + "</td><td>" + esc(f.local) + "</td>" +
       "<td style='white-space:normal'>" + (f.tipo === "receita" && f.status === "pago" ? "<button class='btn pequeno secundario' onclick=\"reembolsar('" + f.id + "')\">Reembolsar</button> " : "") +
       "<button class='btn pequeno perigo' onclick=\"excluirRegistro('financeiro','" + f.id + "','financeiro')\">Excluir</button></td></tr>").join("") + "</table></div>";
   el.innerHTML = h;
+  }
   $("form-fin").addEventListener("submit", async (e) => {
     e.preventDefault();
     const f = new FormData(e.target);
@@ -839,10 +840,11 @@ function renderReservas() {
     '<div><label>Meta — Expansão (R$)</label><input name="meta_expansao" type="number" step="0.01" min="0" value="' + (get("expansao").meta || "") + '"></div>' +
     '<div><label>Meta — Segurança (R$)</label><input name="meta_seguranca" type="number" step="0.01" min="0" value="' + (get("seguranca").meta || "") + '"></div>' +
     '</div><div class="form-acoes"><button class="btn" type="submit">Salvar metas</button></div></form></details>';
-  if (movs.length === 0) { el.innerHTML = h + vazio("Sem movimentações de reserva ainda", "A reserva de capital cresce sozinha a cada recebimento. Depósitos manuais entram pelo formulário acima."); return; }
+  if (movs.length === 0) { el.innerHTML = h + vazio("Sem movimentações de reserva ainda", "A reserva de capital cresce sozinha a cada recebimento. Depósitos manuais entram pelo formulário acima."); } else {
   h += '<div class="painel"><h3>Movimentações</h3><div class="tabela-wrap"><table><tr><th>Data</th><th>Reserva</th><th>Tipo</th><th>Valor</th><th>Origem / Descrição</th></tr>' +
     movs.slice(0, 100).map((m) => "<tr><td>" + fmtData(m.created_at) + "</td><td>" + esc(m.reserva_tipo) + "</td><td>" + esc(m.tipo) + "</td><td>" + BRL(m.valor) + "</td><td class='wrap'>" + esc(m.descricao || m.origem_tipo || "") + "</td></tr>").join("") + "</table></div></div>";
   el.innerHTML = h;
+  }
   $("form-reserva").addEventListener("submit", async (e) => {
     e.preventDefault();
     const f = new FormData(e.target);
