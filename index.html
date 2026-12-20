@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>iFácil Gestão — Controle total. Gestão inteligente.</title>
+<link rel="stylesheet" href="style.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+</head>
+<body>
+
+<!-- ============ TELA DE LOGIN ============ -->
+<div id="tela-login">
+  <div class="login-card">
+    <img class="logo" src="logo.jpg" alt="iFácil">
+    <h1>iFácil Gestão</h1>
+    <p class="slogan">Controle total. Gestão inteligente.</p>
+    <form id="form-login">
+      <label for="login-email">E-mail</label>
+      <input id="login-email" type="email" required autocomplete="username" placeholder="teu e-mail">
+      <label for="login-senha">Senha</label>
+      <input id="login-senha" type="password" required autocomplete="current-password" placeholder="tua senha">
+      <div class="form-acoes">
+        <button class="btn" type="submit" style="width:100%">Entrar</button>
+      </div>
+      <div id="login-erro"></div>
+      <div id="config-aviso">Falta preencher o arquivo <strong>config.js</strong> com a URL e a chave anon do projeto Supabase. Segue o PASSO-A-PASSO.md.</div>
+    </form>
+    <p style="color:var(--muted);font-size:12.5px;margin-top:16px">Acesso restrito ao proprietário.</p>
+  </div>
+</div>
+
+<!-- ============ APP ============ -->
+<div id="app">
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <img src="logo.jpg" alt="iFácil">
+      <div><strong>iFácil Gestão</strong><small>Controle total. Gestão inteligente.</small></div>
+    </div>
+    <button class="nav-btn ativo" data-modulo="dashboard">📊 Dashboard</button>
+    <button class="nav-btn" data-modulo="clientes">👥 Clientes</button>
+    <button class="nav-btn" data-modulo="os">🔧 Ordens de Serviço</button>
+    <button class="nav-btn" data-modulo="produtos">📦 Produtos e Estoque</button>
+    <button class="nav-btn" data-modulo="vendas">🛒 Vendas</button>
+    <button class="nav-btn" data-modulo="compras">🧾 Compras</button>
+    <button class="nav-btn" data-modulo="fornecedores">🏢 Fornecedores</button>
+    <button class="nav-btn" data-modulo="financeiro">💰 Financeiro</button>
+    <button class="nav-btn" data-modulo="reservas">🏦 Reservas Financeiras</button>
+    <button class="nav-btn" data-modulo="fidelidade">⭐ Fidelidade</button>
+    <button class="nav-btn" data-modulo="dre">📈 DRE Gerencial</button>
+    <button class="nav-btn" data-modulo="relatorios">📄 Relatórios</button>
+    <button class="nav-btn" data-modulo="configuracoes">⚙️ Configurações</button>
+    <button class="nav-btn sair" id="btn-sair">🚪 Sair</button>
+  </aside>
+
+  <main class="conteudo">
+    <div class="topo">
+      <button class="btn secundario pequeno" id="btn-menu">☰ Menu</button>
+      <h2 id="titulo-modulo">Dashboard</h2>
+      <div class="spacer"></div>
+      <span id="usuario-logado" style="color:var(--muted);font-size:13px"></span>
+    </div>
+    <div id="msg"></div>
+
+    <section class="modulo ativo" id="mod-dashboard"></section>
+    <section class="modulo" id="mod-clientes"></section>
+    <section class="modulo" id="mod-os"></section>
+    <section class="modulo" id="mod-produtos"></section>
+    <section class="modulo" id="mod-vendas"></section>
+    <section class="modulo" id="mod-compras"></section>
+    <section class="modulo" id="mod-fornecedores"></section>
+    <section class="modulo" id="mod-financeiro"></section>
+    <section class="modulo" id="mod-reservas"></section>
+    <section class="modulo" id="mod-fidelidade"></section>
+    <section class="modulo" id="mod-dre"></section>
+    <section class="modulo" id="mod-relatorios"></section>
+    <section class="modulo" id="mod-configuracoes"></section>
+
+    <div id="impressao-os"></div>
+  </main>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
