@@ -1,7 +1,7 @@
 // iFácil Gestão — service worker (PWA)
 // Guarda os arquivos do sistema no celular para abrir rápido e como app.
 // Os dados continuam no Supabase — nada aqui é cacheado do banco.
-const CACHE = "ifacil-gestao-v1";
+const CACHE = "ifacil-gestao-v2";
 const ARQUIVOS = [
   "/",
   "/index.html",
