@@ -118,7 +118,7 @@ async function reservar15(valorBruto, origemTipo, origemId, descricao) {
     reserva_tipo: "capital", tipo: "deposito", valor,
     origem_tipo: origemTipo, origem_id: origemId, descricao: descricao || ("Reserva 15% — " + origemTipo)
   });
-  if (error) { console.error("reserva 15%", error); return 0; }
+  if (error) { console.error("reserva 15%", error); msg("Erro na reserva 15%: " + error.message, "erro"); return 0; }
   const { data: linha } = await sb.from("reservas").select("saldo").eq("tipo", "capital").maybeSingle();
   const novoSaldo = arred((Number(linha ? linha.saldo : 0) + valor));
   await sb.from("reservas").update({ saldo: novoSaldo, updated_at: new Date().toISOString() }).eq("tipo", "capital");
@@ -248,7 +248,12 @@ function renderDashboard() {
   const estoqueTotal = (DB.produtos || []).reduce((s, p) => s + (Number(p.quantidade) || 0), 0);
   const aReceber = fin.filter((f) => f.tipo === "receita" && f.status !== "pago").reduce((s, f) => s + ((Number(f.valor) || 0) - (Number(f.valor_pago) || 0)), 0);
   const aPagar = fin.filter((f) => f.tipo === "despesa" && f.status !== "pago").reduce((s, f) => s + ((Number(f.valor) || 0) - (Number(f.valor_pago) || 0)), 0);
-  const reservaCapital = ((DB.reservas || []).find((r) => r.tipo === "capital") || {}).saldo || 0;
+  // O saldo exibido é a soma das movimentações (a fonte da verdade) — o
+  // saldo gravado na tabela já ficou zerado/errado antes e não é confiável.
+  const movsReserva = (DB.reserva_movimentacoes || []).filter((m) => m.reserva_tipo === "capital");
+  const reservaCapital = movsReserva.length
+    ? arred(movsReserva.reduce((s, m) => s + (m.tipo === "deposito" ? Number(m.valor) : -Number(m.valor)), 0))
+    : (((DB.reservas || []).find((r) => r.tipo === "capital") || {}).saldo || 0);
 
   // últimos 6 meses: receita x despesa
   const meses = [];
@@ -853,8 +858,17 @@ async function reembolsar(id) {
 function renderReservas() {
   const el = $("mod-reservas");
   const res = DB.reservas || [];
-  const get = (t) => (res.find((r) => r.tipo === t) || { saldo: 0, meta: null });
   const movs = DB.reserva_movimentacoes || [];
+  // Saldo = soma das movimentações (fonte da verdade); o saldo gravado já
+  // ficou zerado/errado antes e não é confiável sozinho.
+  const get = (t) => {
+    const row = res.find((r) => r.tipo === t) || { saldo: 0, meta: null };
+    const movsT = movs.filter((m) => m.reserva_tipo === t);
+    const saldoCalc = movsT.length
+      ? arred(movsT.reduce((s, m) => s + (m.tipo === "deposito" ? Number(m.valor) : -Number(m.valor)), 0))
+      : (Number(row.saldo) || 0);
+    return { ...row, saldo: saldoCalc };
+  };
   const cards = [["capital", "Reserva de capital e mercadorias", "15% de cada recebimento de venda/serviço, automático. Para comprar celulares, acessórios, peças e componentes."], ["expansao", "Reserva de expansão", "Para a reforma e implantação da futura loja física da iFácil. Sem percentual obrigatório."], ["seguranca", "Reserva de segurança", "Para imprevistos e proteção financeira da empresa. Sem percentual obrigatório."]];
   let h = '<div class="info">A reserva de capital <strong>não é despesa nem lucro</strong> — é dinheiro separado para comprar mercadoria. Ela aparece aqui e na DRE, separada do resultado.</div><div class="cards">' +
     cards.map(([t, nome, desc]) => {
